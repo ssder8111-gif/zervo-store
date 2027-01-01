@@ -17,7 +17,9 @@ import {
   Trash2,
   Sparkles,
   Ruler,
+  Layers,
   Sun,
+  ShieldCheck,
   ChevronRight,
 } from "lucide-react";
 
@@ -165,7 +167,7 @@ const PRODUCTS = [
   },
   {
     id: "zv-trouser-03",
-    name: "Architectural Pleated Wide Trouser",
+    name: " architectural Pleated Wide Trouser",
     category: "Wide-Leg Trousers",
     subtitle: "Double-Pleat Virgin Wool",
     price: 780,
@@ -329,6 +331,9 @@ const SIZE_GUIDE_ROWS = [
   { size: "XL", chest: "148 cm", shoulder: "66 cm", length: "79 cm", eu: "52–54" },
 ];
 
+/**
+ * Procedural fabric weave bump texture for realistic Three.js PBR rendering.
+ */
 function createFabricTexture(colorHex = "#292929") {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
@@ -337,6 +342,7 @@ function createFabricTexture(colorHex = "#292929") {
   ctx.fillStyle = colorHex;
   ctx.fillRect(0, 0, 256, 256);
 
+  // Subtle woven twill lines
   ctx.strokeStyle = "rgba(241, 240, 237, 0.08)";
   ctx.lineWidth = 1;
   for (let i = -256; i < 512; i += 4) {
@@ -360,6 +366,9 @@ function createFabricTexture(colorHex = "#292929") {
   return texture;
 }
 
+/**
+ * Builds a sculptural 3D garment assembly tailored to the selected product silhouette.
+ */
 function buildGarmentMesh(silhouette, material) {
   const group = new THREE.Group();
 
@@ -370,6 +379,7 @@ function buildGarmentMesh(silhouette, material) {
   });
 
   if (silhouette === "shoe") {
+    // Sole
     const sole = new THREE.Mesh(
       new THREE.BoxGeometry(0.95, 0.26, 2.35),
       new THREE.MeshStandardMaterial({ color: 0x181818, roughness: 0.85 })
@@ -378,6 +388,7 @@ function buildGarmentMesh(silhouette, material) {
     sole.castShadow = true;
     group.add(sole);
 
+    // Upper body
     const upper = new THREE.Mesh(
       new THREE.CylinderGeometry(0.42, 0.56, 1.85, 24),
       material
@@ -388,6 +399,7 @@ function buildGarmentMesh(silhouette, material) {
     upper.castShadow = true;
     group.add(upper);
 
+    // Heel burgundy counter
     const heel = new THREE.Mesh(
       new THREE.BoxGeometry(0.84, 0.55, 0.42),
       accentMat
@@ -399,6 +411,7 @@ function buildGarmentMesh(silhouette, material) {
   }
 
   if (silhouette === "accessory") {
+    // Structured tote
     const body = new THREE.Mesh(
       new THREE.BoxGeometry(1.75, 1.45, 0.68),
       material
@@ -407,6 +420,7 @@ function buildGarmentMesh(silhouette, material) {
     body.castShadow = true;
     group.add(body);
 
+    // Burgundy gusset trim
     const trim = new THREE.Mesh(
       new THREE.BoxGeometry(1.78, 0.08, 0.71),
       accentMat
@@ -414,6 +428,7 @@ function buildGarmentMesh(silhouette, material) {
     trim.position.set(0, 0.48, 0);
     group.add(trim);
 
+    // Handles
     const handleGeo = new THREE.TorusGeometry(0.42, 0.055, 14, 32, Math.PI);
     const leftHandle = new THREE.Mesh(handleGeo, accentMat);
     leftHandle.position.set(-0.42, 0.62, 0);
@@ -425,6 +440,7 @@ function buildGarmentMesh(silhouette, material) {
   }
 
   if (silhouette === "trouser") {
+    // Waistband
     const waist = new THREE.Mesh(
       new THREE.CylinderGeometry(0.76, 0.78, 0.24, 32),
       accentMat
@@ -432,6 +448,7 @@ function buildGarmentMesh(silhouette, material) {
     waist.position.set(0, 1.05, 0);
     group.add(waist);
 
+    // Left & right wide legs
     const legGeo = new THREE.CylinderGeometry(0.36, 0.52, 2.05, 28);
     const leftLeg = new THREE.Mesh(legGeo, material);
     leftLeg.position.set(-0.38, 0.02, 0);
@@ -445,6 +462,7 @@ function buildGarmentMesh(silhouette, material) {
     return group;
   }
 
+  // Oversized Torso (Tee / Hoodie / Jacket)
   const torsoHeight = silhouette === "jacket" ? 1.55 : 1.78;
   const torso = new THREE.Mesh(
     new THREE.CylinderGeometry(0.72, 0.92, torsoHeight, 36, 12, false),
@@ -455,6 +473,7 @@ function buildGarmentMesh(silhouette, material) {
   torso.receiveShadow = true;
   group.add(torso);
 
+  // Sculpted collar / burgundy inner trim
   const collar = new THREE.Mesh(
     new THREE.TorusGeometry(0.42, 0.075, 16, 36),
     accentMat
@@ -473,6 +492,7 @@ function buildGarmentMesh(silhouette, material) {
     group.add(hood);
   }
 
+  // Dropped-shoulder sleeves
   const sleeveLength = silhouette === "jacket" ? 1.35 : 1.05;
   const sleeveGeo = new THREE.CylinderGeometry(0.28, 0.23, sleeveLength, 24);
 
@@ -491,16 +511,21 @@ function buildGarmentMesh(silhouette, material) {
   return group;
 }
 
+/**
+ * Interactive Three.js 3D Garment Viewer with 360° drag rotation, zoom,
+ * camera presets (Front, Side, Back), lighting rigs, fabric swatches,
+ * and 360° editorial image sequence fallback/toggle.
+ */
 function Garment3DViewer({ product, colorId, onColorChange, compact = false }) {
   const mountRef = useRef(null);
   const sceneObjectsRef = useRef(null);
 
-  const [viewMode, setViewMode] = useState("3d");
+  const [viewMode, setViewMode] = useState("3d"); // "3d" | "sequence"
   const [autoRotate, setAutoRotate] = useState(true);
-  const [cameraPreset, setCameraPreset] = useState("front");
-  const [lightingRig, setLightingRig] = useState("studio");
+  const [cameraPreset, setCameraPreset] = useState("front"); // "front" | "side" | "back"
+  const [lightingRig, setLightingRig] = useState("studio"); // "studio" | "rim" | "burgundy"
   const [zoom, setZoom] = useState(1);
-  const [sequenceAngle, setSequenceAngle] = useState(0);
+  const [sequenceAngle, setSequenceAngle] = useState(0); // 0..3
 
   const activeSwatch = useMemo(
     () => COLOR_SWATCHES.find((c) => c.id === colorId) || COLOR_SWATCHES[0],
@@ -517,6 +542,7 @@ function Garment3DViewer({ product, colorId, onColorChange, compact = false }) {
     [product]
   );
 
+  // Initialize Three.js scene
   useEffect(() => {
     if (viewMode !== "3d") return;
     const container = mountRef.current;
@@ -543,6 +569,7 @@ function Garment3DViewer({ product, colorId, onColorChange, compact = false }) {
     container.innerHTML = "";
     container.appendChild(renderer.domElement);
 
+    // Pedestal turntable
     const plinthGeo = new THREE.CylinderGeometry(1.55, 1.68, 0.18, 64);
     const plinthMat = new THREE.MeshStandardMaterial({
       color: 0x181818,
@@ -561,6 +588,7 @@ function Garment3DViewer({ product, colorId, onColorChange, compact = false }) {
     ring.position.y = -1.35;
     scene.add(ring);
 
+    // Fabric material
     const fabricTex = createFabricTexture("#292929");
     const garmentMat = new THREE.MeshStandardMaterial({
       color: activeSwatch.threeHex,
@@ -574,6 +602,7 @@ function Garment3DViewer({ product, colorId, onColorChange, compact = false }) {
     const garmentGroup = buildGarmentMesh(product.silhouette, garmentMat);
     scene.add(garmentGroup);
 
+    // Lighting rig
     const ambient = new THREE.AmbientLight(0xf1f0ed, 0.55);
     scene.add(ambient);
 
@@ -604,6 +633,7 @@ function Garment3DViewer({ product, colorId, onColorChange, compact = false }) {
       autoRotate,
     };
 
+    // Pointer drag interaction
     let isDragging = false;
     let prevX = 0;
 
@@ -666,10 +696,12 @@ function Garment3DViewer({ product, colorId, onColorChange, compact = false }) {
         refs.targetRotY += 0.006;
       }
 
+      // Smooth damped rotation & fabric breathing
       refs.garmentGroup.rotation.y +=
         (refs.targetRotY - refs.garmentGroup.rotation.y) * 0.08;
       refs.garmentGroup.position.y = Math.sin(t * 1.4) * 0.04;
 
+      // Smooth camera zoom
       refs.camera.position.z +=
         (refs.targetZoom - refs.camera.position.z) * 0.08;
 
@@ -688,18 +720,21 @@ function Garment3DViewer({ product, colorId, onColorChange, compact = false }) {
     };
   }, [product.id, product.silhouette, viewMode]);
 
+  // Sync autoRotate toggle
   useEffect(() => {
     if (sceneObjectsRef.current) {
       sceneObjectsRef.current.autoRotate = autoRotate;
     }
   }, [autoRotate]);
 
+  // Sync color swatch
   useEffect(() => {
     if (sceneObjectsRef.current?.garmentMat) {
       sceneObjectsRef.current.garmentMat.color.setHex(activeSwatch.threeHex);
     }
   }, [activeSwatch]);
 
+  // Sync zoom buttons
   useEffect(() => {
     if (sceneObjectsRef.current) {
       sceneObjectsRef.current.targetZoom = THREE.MathUtils.clamp(
@@ -710,6 +745,7 @@ function Garment3DViewer({ product, colorId, onColorChange, compact = false }) {
     }
   }, [zoom]);
 
+  // Sync camera preset
   useEffect(() => {
     if (!sceneObjectsRef.current) return;
     const angles = { front: 0, side: Math.PI / 2, back: Math.PI };
@@ -718,6 +754,7 @@ function Garment3DViewer({ product, colorId, onColorChange, compact = false }) {
     sceneObjectsRef.current.targetRotY = angles[cameraPreset] ?? 0;
   }, [cameraPreset]);
 
+  // Sync lighting rig
   useEffect(() => {
     const refs = sceneObjectsRef.current;
     if (!refs) return;
@@ -740,6 +777,7 @@ function Garment3DViewer({ product, colorId, onColorChange, compact = false }) {
 
   return (
     <div className="flex flex-col gap-4 bg-[#181818] border border-[#292929] p-4 sm:p-5">
+      {/* Top Viewer Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#292929] pb-3">
         <div className="flex items-center gap-1.5">
           <button
@@ -772,6 +810,7 @@ function Garment3DViewer({ product, colorId, onColorChange, compact = false }) {
         </div>
       </div>
 
+      {/* Viewport */}
       {viewMode === "3d" ? (
         <div className="relative w-full overflow-hidden bg-[#080808]">
           <div
@@ -837,7 +876,9 @@ function Garment3DViewer({ product, colorId, onColorChange, compact = false }) {
         </div>
       )}
 
+      {/* Bottom Camera, Zoom, Lighting & Fabric Controls */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+        {/* Camera Angles */}
         <div className="bg-[#080808] border border-[#292929] p-3">
           <div className="text-[10px] tracking-[0.2em] uppercase text-[#B8B8B8]/70 mb-2">
             Camera View
@@ -863,6 +904,7 @@ function Garment3DViewer({ product, colorId, onColorChange, compact = false }) {
           </div>
         </div>
 
+        {/* Lighting Rig & Zoom */}
         <div className="bg-[#080808] border border-[#292929] p-3">
           <div className="flex items-center justify-between text-[10px] tracking-[0.2em] uppercase text-[#B8B8B8]/70 mb-2">
             <span className="flex items-center gap-1">
@@ -891,9 +933,7 @@ function Garment3DViewer({ product, colorId, onColorChange, compact = false }) {
             ))}
             <button
               type="button"
-              onClick={() =>
-                setZoom((z) => Math.max(0.75, Number((z - 0.15).toFixed(2))))
-              }
+              onClick={() => setZoom((z) => Math.max(0.75, Number((z - 0.15).toFixed(2))))}
               aria-label="Zoom out"
               className="p-1.5 border border-[#292929] text-[#B8B8B8] hover:text-[#F1F0ED]"
             >
@@ -901,9 +941,7 @@ function Garment3DViewer({ product, colorId, onColorChange, compact = false }) {
             </button>
             <button
               type="button"
-              onClick={() =>
-                setZoom((z) => Math.min(1.55, Number((z + 0.15).toFixed(2))))
-              }
+              onClick={() => setZoom((z) => Math.min(1.55, Number((z + 0.15).toFixed(2))))}
               aria-label="Zoom in"
               className="p-1.5 border border-[#292929] text-[#B8B8B8] hover:text-[#F1F0ED]"
             >
@@ -912,6 +950,7 @@ function Garment3DViewer({ product, colorId, onColorChange, compact = false }) {
           </div>
         </div>
 
+        {/* Fabric Swatches */}
         <div className="bg-[#080808] border border-[#292929] p-3">
           <div className="text-[10px] tracking-[0.2em] uppercase text-[#B8B8B8]/70 mb-2">
             Fabric Dye Swatch
@@ -940,9 +979,11 @@ function Garment3DViewer({ product, colorId, onColorChange, compact = false }) {
 }
 
 export default function App() {
+  // Opening curtain state
   const [showOpening, setShowOpening] = useState(true);
   const [openingExiting, setOpeningExiting] = useState(false);
 
+  // Navigation & Drawers
   const [activeCategory, setActiveCategory] = useState("All");
   const [navDrawerOpen, setNavDrawerOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
@@ -951,12 +992,14 @@ export default function App() {
   const [showroom3DOpen, setShowroom3DOpen] = useState(false);
   const [checkoutComplete, setCheckoutComplete] = useState(false);
 
+  // Product detail modal state
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [detailColor, setDetailColor] = useState("pure-black");
   const [detailSize, setDetailSize] = useState("L");
   const [detailImageKey, setDetailImageKey] = useState("front");
   const [detail3DActive, setDetail3DActive] = useState(false);
 
+  // Shopping state
   const [bag, setBag] = useState([
     {
       id: "zv-tee-01",
@@ -970,6 +1013,7 @@ export default function App() {
   ]);
   const [wishlist, setWishlist] = useState(["zv-jacket-06", "zv-shoe-07"]);
 
+  // Parallax scroll offset
   const [scrollY, setScrollY] = useState(0);
   const catalogRef = useRef(null);
 
@@ -1083,6 +1127,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#080808] text-[#F1F0ED] selection:bg-[#641C32] selection:text-[#F1F0ED]">
+      {/* Google Fonts & Motion */}
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Plus+Jakarta+Sans:wght@300;400;500;600&display=swap');
         .font-editorial { font-family: 'Cormorant Garamond', Georgia, serif; }
@@ -1094,12 +1139,11 @@ export default function App() {
         .animate-zervo-reveal { animation: zervoReveal 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
       `}</style>
 
+      {/* 1. LUXURY OPENING CURTAIN */}
       {showOpening && (
         <div
           className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#080808] transition-all duration-700 ${
-            openingExiting
-              ? "opacity-0 -translate-y-6 pointer-events-none"
-              : "opacity-100"
+            openingExiting ? "opacity-0 -translate-y-6 pointer-events-none" : "opacity-100"
           }`}
         >
           <div className="w-16 h-[1px] bg-[#641C32] mb-6" />
@@ -1112,6 +1156,7 @@ export default function App() {
         </div>
       )}
 
+      {/* 2. INTERACTIVE NAVIGATION */}
       <header className="sticky top-0 z-40 border-b border-[#292929]/80 bg-[#080808]/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between px-5 sm:px-8 h-16">
           <div className="flex items-center gap-4">
@@ -1138,9 +1183,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowroom3DOpen(true)}
-              className="group flex items-center gap-1.5 border border-[#641C32]/70 bg-[#181818] hover:bg-[#641C32] px-3 py-1.5 text-[10px] tracking-[0.22em] uppercase text-[#F1F0ED] transition"
+              className="flex items-center gap-1.5 border border-[#641C32]/70 bg-[#181818] hover:bg-[#641C32] px-3 py-1.5 text-[10px] tracking-[0.22em] uppercase text-[#F1F0ED] transition"
             >
-              <Box className="w-3.5 h-3.5 text-[#F1F0ED]" />
+              <Box className="w-3.5 h-3.5 text-[#641C32] group-hover:text-[#F1F0ED]" />
               <span>3D Showroom</span>
             </button>
 
@@ -1169,16 +1214,14 @@ export default function App() {
         </div>
       </header>
 
+      {/* 3. CINEMATIC OPENING HERO */}
       <section className="relative min-h-[88vh] flex items-end bg-[#181818] overflow-hidden border-b border-[#292929]">
         <div
           className="absolute inset-0 bg-cover bg-center opacity-70 transition-transform duration-100"
           style={{
             backgroundImage:
               "url('https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=2000&q=85')",
-            transform: `translateY(${Math.min(
-              scrollY * 0.16,
-              90
-            )}px) scale(1.06)`,
+            transform: `translateY(${Math.min(scrollY * 0.16, 90)}px) scale(1.06)`,
           }}
         />
         <div
@@ -1226,10 +1269,12 @@ export default function App() {
         </div>
       </section>
 
+      {/* 4. EDITORIAL CAMPAIGN SCROLLYTELLING & CATEGORY TABS */}
       <section
         ref={catalogRef}
         className="mx-auto max-w-[1440px] px-5 sm:px-8 py-16 sm:py-24"
       >
+        {/* Filter Bar */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 border-b border-[#292929] pb-8 mb-12">
           <div>
             <div className="text-[10px] tracking-[0.3em] uppercase text-[#641C32]">
@@ -1263,6 +1308,7 @@ export default function App() {
           </div>
         </div>
 
+        {/* Asymmetric Luxury Product Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-6 sm:gap-8">
           {filteredProducts.map((product, idx) => {
             const spanClass =
@@ -1296,12 +1342,14 @@ export default function App() {
                     className="absolute inset-0 h-full w-full object-cover opacity-0 transition-all duration-700 group-hover:scale-105 group-hover:opacity-100"
                   />
 
+                  {/* Top Badges */}
                   <div className="absolute top-4 left-4 flex items-center gap-2">
                     <span className="bg-[#080808]/85 border border-[#292929] px-3 py-1 text-[10px] tracking-[0.22em] uppercase text-[#B8B8B8]">
                       {product.category}
                     </span>
                   </div>
 
+                  {/* Quick Actions */}
                   <div
                     onClick={(e) => e.stopPropagation()}
                     className="absolute top-4 right-4 flex flex-col gap-2"
@@ -1317,9 +1365,7 @@ export default function App() {
                       }`}
                     >
                       <Heart
-                        className={`w-4 h-4 ${
-                          isWishlisted ? "fill-current" : ""
-                        }`}
+                        className={`w-4 h-4 ${isWishlisted ? "fill-current" : ""}`}
                       />
                     </button>
                     <button
@@ -1332,6 +1378,7 @@ export default function App() {
                     </button>
                   </div>
 
+                  {/* Bottom Hover Bar */}
                   <div className="absolute inset-x-0 bottom-0 translate-y-full group-hover:translate-y-0 transition-transform duration-300 bg-[#080808]/95 border-t border-[#292929] px-5 py-3.5 flex items-center justify-between">
                     <span className="text-[11px] tracking-[0.2em] uppercase text-[#F1F0ED]">
                       Inspect Silhouette & Fabric
@@ -1340,6 +1387,7 @@ export default function App() {
                   </div>
                 </div>
 
+                {/* Minimal Editorial Card Footer */}
                 <div className="flex items-start justify-between gap-4 p-5">
                   <div>
                     <div className="text-[10px] tracking-[0.22em] uppercase text-[#B8B8B8]/70">
@@ -1361,6 +1409,7 @@ export default function App() {
           })}
         </div>
 
+        {/* 5. ALL 8 EDITORIAL CATEGORY CHAPTERS */}
         <div className="mt-24 space-y-12">
           <div className="border-t border-[#292929] pt-12">
             <div className="text-[10px] tracking-[0.3em] uppercase text-[#641C32]">
@@ -1405,6 +1454,7 @@ export default function App() {
         </div>
       </section>
 
+      {/* FOOTER */}
       <footer className="border-t border-[#292929] bg-[#181818] px-5 sm:px-8 py-14">
         <div className="mx-auto max-w-[1440px] flex flex-col md:flex-row items-start md:items-center justify-between gap-8">
           <div>
@@ -1441,6 +1491,7 @@ export default function App() {
         </div>
       </footer>
 
+      {/* NAVIGATION INDEX DRAWER */}
       {navDrawerOpen && (
         <div className="fixed inset-0 z-50 flex">
           <div
@@ -1495,6 +1546,7 @@ export default function App() {
         </div>
       )}
 
+      {/* 3D SHOWROOM MODAL */}
       {showroom3DOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
           <div
@@ -1536,8 +1588,7 @@ export default function App() {
                   </div>
                   <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
                     {PRODUCTS.map((p) => {
-                      const isSel =
-                        (selectedProduct || PRODUCTS[0]).id === p.id;
+                      const isSel = (selectedProduct || PRODUCTS[0]).id === p.id;
                       return (
                         <button
                           key={p.id}
@@ -1581,6 +1632,7 @@ export default function App() {
         </div>
       )}
 
+      {/* PRODUCT DETAILS MODAL */}
       {selectedProduct && !showroom3DOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6">
           <div
@@ -1598,6 +1650,7 @@ export default function App() {
             </button>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+              {/* Left Gallery / 3D */}
               <div className="lg:col-span-7 space-y-4">
                 {detail3DActive ? (
                   <Garment3DViewer
@@ -1654,6 +1707,7 @@ export default function App() {
                 </div>
               </div>
 
+              {/* Right Specs & Actions */}
               <div className="lg:col-span-5 flex flex-col justify-between gap-6">
                 <div className="space-y-5">
                   <div>
@@ -1668,50 +1722,9 @@ export default function App() {
                     </div>
                   </div>
 
+                  {/* Color Swatches */}
                   <div>
                     <div className="text-[10px] tracking-[0.2em] uppercase text-[#B8B8B8]/70 mb-2">
                       Colorway
                     </div>
-                    <div className="flex items-center gap-2.5">
-                      {COLOR_SWATCHES.map((sw) => (
-                        <button
-                          key={sw.id}
-                          type="button"
-                          onClick={() => setDetailColor(sw.id)}
-                          className={`w-7 h-7 rounded-full border ${
-                            detailColor === sw.id
-                              ? "border-[#F1F0ED] ring-2 ring-[#641C32]"
-                              : "border-[#292929]"
-                          }`}
-                          style={{ backgroundColor: sw.hex }}
-                          aria-label={sw.name}
-                        />
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between text-[10px] tracking-[0.2em] uppercase text-[#B8B8B8]/70 mb-2">
-                      <span>Size</span>
-                      <button
-                        type="button"
-                        onClick={() => setSizeGuideOpen(true)}
-                        className="inline-flex items-center gap-1 text-[#B8B8B8] hover:text-[#F1F0ED] underline underline-offset-4"
-                      >
-                        <Ruler className="w-3 h-3" /> Size Guide
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {selectedProduct.sizes.map((sz) => (
-                        <button
-                          key={sz}
-                          type="button"
-                          onClick={() => setDetailSize(sz)}
-                          className={`min-w-[48px] px-3 py-2 text-xs tracking-[0.14em] border transition ${
-                            detailSize === sz
-                              ? "bg-[#641C32] border-[#641C32] text-[#F1F0ED]"
-                              : "bg-[#080808] border-[#292929] text-[#B8B8B8] hover:text-[#F1F0ED]"
-                          }`}
-                        >
-                          {sz}
-                    
+                
